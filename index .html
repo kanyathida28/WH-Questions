@@ -1,0 +1,2127 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Christmas Snow Wonderland – ตะลุยดินแดนหิมะ (AR English Game)</title>
+
+  <!-- Fonts: Fredoka & Prompt for Cute, Friendly Grade 7 Readability -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- A-Frame for 3D AR Christmas Scene -->
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+
+  <!-- MediaPipe Hands & Camera Utils -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+  <style>
+    :root {
+      --xmas-red: #D32F2F;
+      --xmas-red-dark: #9A0007;
+      --pine-green: #1B5E20;
+      --pine-light: #2E7D32;
+      --snow-white: #FFFFFF;
+      --ice-blue: #E1F5FE;
+      --gold: #FFD700;
+      --gold-dark: #FFA000;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Fredoka', 'Prompt', sans-serif;
+      background: radial-gradient(circle at top, #1565C0 0%, #0D47A1 45%, #071E3D 100%);
+      color: #1e293b;
+    }
+
+    .thai-text {
+      font-family: 'Prompt', sans-serif;
+    }
+
+    /* Webcam Video Background */
+    #webcam-video {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      object-fit: cover;
+      transform: scaleX(-1);
+      z-index: 1;
+      opacity: 0;
+      transition: opacity 0.6s ease;
+    }
+
+    #webcam-video.active {
+      opacity: 1;
+    }
+
+    /* Fallback Animated Wonderland Backdrop when Camera is Off */
+    #wonderland-bg {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(180deg, #0b2e59 0%, #19548a 52%, #b3e5fc 84%, #ffffff 100%);
+      z-index: 0;
+    }
+
+    /* A-Frame Transparent 3D Overlay */
+    #ar-scene-container {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none !important;
+    }
+
+    a-scene, a-scene canvas, .a-canvas {
+      width: 100% !important;
+      height: 100% !important;
+      pointer-events: none !important;
+    }
+
+    /* Falling Snow & Star Burst VFX Canvas */
+    #vfx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 3;
+      pointer-events: none !important;
+    }
+
+    /* Hand Tracking Canvas & Virtual Magic Wand Pointer */
+    #hand-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 25;
+      pointer-events: none !important;
+    }
+
+    /* Main UI Layer */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .interactive-el {
+      pointer-events: auto !important;
+      position: relative;
+      z-index: 35;
+    }
+
+    /* Festive Candy-Stripe & Gold Border Cards */
+    .festive-card {
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      border: 4px solid var(--gold);
+      box-shadow: 0 14px 35px rgba(7, 30, 61, 0.35), inset 0 0 0 3px rgba(211, 47, 47, 0.15);
+      border-radius: 28px;
+    }
+
+    .candy-border {
+      background: repeating-linear-gradient(
+        45deg,
+        #D32F2F,
+        #D32F2F 12px,
+        #FFFFFF 12px,
+        #FFFFFF 24px,
+        #1B5E20 24px,
+        #1B5E20 36px
+      );
+      padding: 5px;
+      border-radius: 30px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+    }
+
+    /* 3D Juicy Christmas Buttons */
+    .btn-xmas {
+      position: relative;
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease;
+      cursor: pointer;
+    }
+
+    .btn-xmas:hover, .btn-xmas.hand-hovered {
+      transform: translateY(-4px) scale(1.04);
+    }
+
+    .btn-xmas:active {
+      transform: translateY(3px) scale(0.98);
+    }
+
+    .btn-red {
+      background: linear-gradient(180deg, #EF5350 0%, #D32F2F 100%);
+      color: white;
+      border: 3px solid #FFCDD2;
+      box-shadow: 0 7px 0 #8E0000, 0 12px 20px rgba(0, 0, 0, 0.25);
+    }
+
+    .btn-green {
+      background: linear-gradient(180deg, #43A047 0%, #1B5E20 100%);
+      color: white;
+      border: 3px solid #C8E6C9;
+      box-shadow: 0 7px 0 #0D3B10, 0 12px 20px rgba(0, 0, 0, 0.25);
+    }
+
+    .btn-gold {
+      background: linear-gradient(180deg, #FFE082 0%, #FFB300 100%);
+      color: #3E2723;
+      border: 3px solid #FFF8E1;
+      box-shadow: 0 7px 0 #E65100, 0 12px 20px rgba(0, 0, 0, 0.25);
+    }
+
+    .btn-ice {
+      background: linear-gradient(180deg, #FFFFFF 0%, #E1F5FE 100%);
+      color: #0D47A1;
+      border: 3px solid #4FC3F7;
+      box-shadow: 0 6px 0 #0288D1, 0 10px 18px rgba(0, 0, 0, 0.2);
+    }
+
+    /* Floating Balloon Styles for Stage 2 */
+    .ar-balloon {
+      position: absolute;
+      width: 158px;
+      height: 175px;
+      border-radius: 50% 50% 48% 48% / 55% 55% 45% 45%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 12px;
+      color: white;
+      font-weight: 700;
+      box-shadow: inset -12px -14px 24px rgba(0, 0, 0, 0.22),
+                  inset 10px 10px 20px rgba(255, 255, 255, 0.45),
+                  0 12px 24px rgba(0, 0, 0, 0.28);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+      pointer-events: auto;
+      z-index: 18;
+    }
+
+    .ar-balloon::after {
+      content: '';
+      position: absolute;
+      bottom: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-left: 10px solid transparent;
+      border-right: 10px solid transparent;
+      border-bottom: 14px solid currentColor;
+    }
+
+    .ar-balloon .balloon-string {
+      position: absolute;
+      bottom: -52px;
+      left: 50%;
+      width: 3px;
+      height: 44px;
+      background: rgba(255, 255, 255, 0.85);
+      transform: translateX(-50%);
+    }
+
+    .ar-balloon.hand-hovered {
+      transform: scale(1.12);
+      filter: brightness(1.12);
+    }
+
+    @keyframes floatBob {
+      0%, 100% { transform: translateY(0px) rotate(-2deg); }
+      50% { transform: translateY(-10px) rotate(2deg); }
+    }
+
+    .bob-anim {
+      animation: floatBob 3s ease-in-out infinite;
+    }
+
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.75; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.15); }
+    }
+
+    .twinkle-star {
+      animation: twinkle 1.8s infinite ease-in-out;
+    }
+
+    /* Hide A-Frame VR button */
+    .a-enter-vr {
+      display: none !important;
+    }
+
+    /* Custom Scrollbar for Summary Modal */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #E1F5FE;
+      border-radius: 10px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D32F2F;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Fallback Wonderland Sky Backdrop -->
+  <div id="wonderland-bg"></div>
+
+  <!-- Live Webcam Feed (Mirrored) -->
+  <video id="webcam-video" playsinline autoplay muted></video>
+
+  <!-- A-Frame 3D Christmas AR Scene -->
+  <div id="ar-scene-container">
+    <a-scene embedded vr-mode-ui="enabled: false" renderer="alpha: true; antialias: true;" device-orientation-permission-ui="enabled: false">
+      <a-assets>
+        <!-- Procedural materials only; no external image textures -->
+      </a-assets>
+
+      <!-- Camera Rig -->
+      <a-entity id="rig" position="0 1.6 0">
+        <a-camera look-controls="enabled: false" wasd-controls="enabled: false"></a-camera>
+      </a-entity>
+
+      <!-- Festive Lighting -->
+      <a-light type="ambient" color="#E1F5FE" intensity="0.9"></a-light>
+      <a-light type="directional" color="#FFF8E1" intensity="0.85" position="2 5 3"></a-light>
+      <a-light type="point" color="#FFD700" intensity="1.2" position="0 3 -4"></a-light>
+
+      <!-- 3D Wonderland Elements Group (Changes per Stage) -->
+      <a-entity id="ar-world-group" position="0 0 -5">
+        
+        <!-- Left Christmas Tree -->
+        <a-entity position="-3.4 -0.6 -1.5">
+          <a-cylinder color="#5D4037" radius="0.22" height="0.8" position="0 0.4 0"></a-cylinder>
+          <a-cone color="#1B5E20" radius-bottom="1.2" height="1.6" position="0 1.4 0"></a-cone>
+          <a-cone color="#2E7D32" radius-bottom="0.95" height="1.4" position="0 2.3 0"></a-cone>
+          <a-cone color="#388E3C" radius-bottom="0.65" height="1.1" position="0 3.1 0"></a-cone>
+          <a-octahedron color="#FFD700" radius="0.25" position="0 3.75 0"
+            animation="property: rotation; to: 0 360 0; loop: true; dur: 4000; easing: linear"></a-octahedron>
+          <!-- Ornaments -->
+          <a-sphere color="#D32F2F" radius="0.12" position="0.6 1.3 0.7"></a-sphere>
+          <a-sphere color="#FFD700" radius="0.12" position="-0.5 1.8 0.6"></a-sphere>
+          <a-sphere color="#29B6F6" radius="0.12" position="0.3 2.4 0.55"></a-sphere>
+        </a-entity>
+
+        <!-- Right Cute Snowman -->
+        <a-entity position="3.3 -0.5 -1.2"
+          animation="property: rotation; from: 0 -10 -4; to: 0 10 4; dir: alternate; loop: true; dur: 2200; easing: easeInOutSine">
+          <a-sphere color="#FFFFFF" radius="0.72" position="0 0.6 0"></a-sphere>
+          <a-sphere color="#FFFFFF" radius="0.52" position="0 1.55 0"></a-sphere>
+          <a-sphere color="#FFFFFF" radius="0.38" position="0 2.3 0"></a-sphere>
+          <!-- Carrot Nose -->
+          <a-cone color="#FF6D00" radius-bottom="0.07" height="0.35" position="0 2.3 0.42" rotation="90 0 0"></a-cone>
+          <!-- Eyes -->
+          <a-sphere color="#212121" radius="0.045" position="-0.12 2.4 0.34"></a-sphere>
+          <a-sphere color="#212121" radius="0.045" position="0.12 2.4 0.34"></a-sphere>
+          <!-- Red Scarf -->
+          <a-torus color="#D32F2F" radius="0.36" radius-tubular="0.08" position="0 1.98 0" rotation="90 0 0"></a-torus>
+          <!-- Top Hat -->
+          <a-cylinder color="#1B5E20" radius="0.42" height="0.08" position="0 2.66 0"></a-cylinder>
+          <a-cylinder color="#D32F2F" radius="0.28" height="0.45" position="0 2.9 0"></a-cylinder>
+        </a-entity>
+
+        <!-- Floating Magic Christmas Stars & Gifts in Sky -->
+        <a-entity position="-2.2 2.9 -2.5"
+          animation="property: position; to: -2.2 3.3 -2.5; dir: alternate; loop: true; dur: 2500">
+          <a-octahedron color="#FFD700" radius="0.28"
+            animation="property: rotation; to: 0 360 360; loop: true; dur: 6000"></a-octahedron>
+        </a-entity>
+
+        <a-entity position="2.3 3.1 -2.8"
+          animation="property: position; to: 2.3 2.7 -2.8; dir: alternate; loop: true; dur: 2800">
+          <a-box color="#D32F2F" width="0.45" height="0.45" depth="0.45"
+            animation="property: rotation; to: 360 360 0; loop: true; dur: 8000">
+            <a-box color="#FFD700" width="0.48" height="0.1" depth="0.48"></a-box>
+            <a-box color="#FFD700" width="0.1" height="0.48" depth="0.48"></a-box>
+          </a-box>
+        </a-entity>
+
+        <!-- Stage-Specific Landmark Centerpiece -->
+        <a-entity id="stage-3d-landmark" position="0 -1.3 -3"></a-entity>
+
+      </a-entity>
+    </a-scene>
+  </div>
+
+  <!-- Snowfall & Star Particle Effects Canvas -->
+  <canvas id="vfx-canvas"></canvas>
+
+  <!-- Hand Tracking Skeleton & Magical Pointer Canvas -->
+  <canvas id="hand-canvas"></canvas>
+
+  <!-- Main Interactive HUD & Screens -->
+  <div id="ui-layer">
+
+    <!-- TOP NAVIGATION & STATUS BAR -->
+    <header id="top-hud" class="w-full px-3 py-2 md:px-6 md:py-3 flex flex-wrap items-center justify-between gap-2 z-20">
+      <!-- Brand / Stage Pill -->
+      <div class="interactive-el flex items-center gap-2 bg-white/95 border-2 border-amber-400 rounded-full px-3 py-1.5 shadow-lg">
+        <span class="text-2xl">🎄</span>
+        <div>
+          <h1 class="text-sm md:text-base font-bold text-red-700 leading-tight">Christmas Snow Wonderland</h1>
+          <p id="hud-location-label" class="text-xs text-emerald-800 font-semibold thai-text">หมู่บ้านซานตาคลอส • ม.1</p>
+        </div>
+      </div>
+
+      <!-- Progress & Score (Visible during gameplay) -->
+      <div id="gameplay-stats" class="hidden interactive-el flex items-center gap-2 md:gap-4 bg-white/95 border-2 border-sky-400 rounded-full px-4 py-1.5 shadow-lg">
+        <div class="flex items-center gap-1.5">
+          <span class="text-lg">⭐</span>
+          <span id="hud-stars" class="font-bold text-amber-600 text-base md:text-lg">0 / 12</span>
+        </div>
+        <div class="h-5 w-0.5 bg-slate-200"></div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-lg">🏆</span>
+          <span id="hud-score" class="font-bold text-red-600 text-base md:text-lg">0 pts</span>
+        </div>
+        <div class="hidden sm:flex items-center gap-2">
+          <div class="w-24 md:w-32 h-3 bg-sky-100 rounded-full overflow-hidden border border-sky-300">
+            <div id="hud-progress-bar" class="h-full bg-gradient-to-r from-emerald-500 to-amber-400 transition-all duration-500" style="width: 0%"></div>
+          </div>
+          <span id="hud-step-text" class="text-xs font-bold text-slate-600">1/4</span>
+        </div>
+      </div>
+
+      <!-- Camera Status + Audio Controls -->
+      <div class="interactive-el flex items-center gap-2">
+        <!-- Hand Tracking Status Badge -->
+        <button id="btn-toggle-cam" onclick="GameApp.toggleCamera()" title="เปิด/ปิดกล้อง AR Hand Tracking"
+          class="flex items-center gap-1.5 bg-slate-900/85 text-white border-2 border-sky-300 rounded-full px-3 py-1.5 text-xs md:text-sm font-semibold shadow-md hover:bg-slate-800 transition">
+          <span id="cam-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="cam-status-text" class="thai-text">โหมดเมาส์/สัมผัส</span>
+        </button>
+
+        <!-- Sound Toggle & Volume -->
+        <div class="flex items-center gap-1.5 bg-white/95 border-2 border-amber-400 rounded-full px-3 py-1.5 shadow-md">
+          <button id="btn-mute" onclick="AudioEngine.toggleMute()" class="text-lg leading-none" title="เปิด/ปิดเสียง">🔊</button>
+          <input id="volume-slider" type="range" min="0" max="1" step="0.05" value="0.5"
+            oninput="AudioEngine.setVolume(this.value)"
+            class="w-14 md:w-20 accent-red-600 cursor-pointer" title="ปรับระดับเสียง" />
+        </div>
+
+        <!-- Home Button (During Gameplay) -->
+        <button id="btn-home" onclick="GameApp.goHome()" class="hidden btn-xmas btn-ice rounded-full px-3 py-1.5 text-xs md:text-sm font-bold">
+          🏠 หน้าหลัก
+        </button>
+      </div>
+    </header>
+
+    <!-- CENTER VIEWPORT: DYNAMIC SCREENS -->
+    <main class="flex-1 flex items-center justify-center p-3 md:p-6 overflow-y-auto">
+
+      <!-- ========================================== -->
+      <!-- SCREEN 1: START / ADVENTURE MAP SCREEN     -->
+      <!-- ========================================== -->
+      <section id="screen-start" class="interactive-el w-full max-w-4xl my-auto">
+        <div class="candy-border">
+          <div class="festive-card p-5 md:p-8 text-center relative overflow-hidden">
+            <!-- Decorative Corner Icons -->
+            <div class="text-4xl md:text-5xl mb-2 flex justify-center items-center gap-3">
+              <span class="bob-anim">🎅</span>
+              <span class="twinkle-star">❄️</span>
+              <span class="bob-anim" style="animation-delay: 0.4s">🦌</span>
+              <span class="twinkle-star" style="animation-delay: 0.6s">⛄</span>
+              <span class="bob-anim" style="animation-delay: 0.8s">🎁</span>
+            </div>
+
+            <h2 class="text-3xl sm:text-4xl md:text-5xl font-extrabold text-red-600 drop-shadow-sm tracking-tight">
+              Christmas Snow Wonderland
+            </h2>
+            <p class="text-xl md:text-2xl font-bold text-emerald-800 mt-1 thai-text">
+              ตะลุยดินแดนหิมะ • ภารกิจพิชิต WH-Questions (ม.1)
+            </p>
+
+            <!-- World Story & Learning Goals -->
+            <div class="mt-4 bg-sky-50/90 border-2 border-sky-200 rounded-2xl p-4 text-left md:text-center max-w-2xl mx-auto">
+              <p class="text-sm md:text-base text-slate-700 thai-text leading-relaxed">
+                ✨ ออกเดินทางผจญภัยในดินแดนหิมะคริสต์มาส ผ่าน <strong class="text-red-600">3 ด่านมหัศจรรย์</strong> เพื่อรวบรวม
+                <strong class="text-amber-600">Christmas Stars ⭐</strong> ฝึกใช้ <strong>WH-Questions + Do / Does</strong> และ <strong>WH-Questions + Noun</strong> ด้วยการโบกมือหรือแตะผ่านกล้อง AR!
+              </p>
+            </div>
+
+            <!-- 3-Stage Adventure Preview Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-5 text-left">
+              <div class="bg-red-50 border-2 border-red-200 rounded-2xl p-3 flex items-start gap-3">
+                <span class="text-3xl">🏠</span>
+                <div>
+                  <div class="text-xs font-bold uppercase text-red-600">Stage 1 • หมู่บ้านซานต้า</div>
+                  <div class="font-bold text-slate-800 text-sm md:text-base">Santa’s Question House</div>
+                  <div class="text-xs text-slate-600 thai-text">แตะเลือก Do / Does ให้ถูกต้อง</div>
+                </div>
+              </div>
+              <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-3 flex items-start gap-3">
+                <span class="text-3xl">🎈</span>
+                <div>
+                  <div class="text-xs font-bold uppercase text-sky-700">Stage 2 • ปราสาทน้ำแข็ง</div>
+                  <div class="font-bold text-slate-800 text-sm md:text-base">Snowball Balloon Pop</div>
+                  <div class="text-xs text-slate-600 thai-text">ปัดมือทำลายลูกโป่ง WH + Noun</div>
+                </div>
+              </div>
+              <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-3 flex items-start gap-3">
+                <span class="text-3xl">🛷</span>
+                <div>
+                  <div class="text-xs font-bold uppercase text-emerald-700">Stage 3 • โรงงานของขวัญ</div>
+                  <div class="font-bold text-slate-800 text-sm md:text-base">Sentence Challenge</div>
+                  <div class="text-xs text-slate-600 thai-text">เรียงคำสร้างประโยคคำถาม</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Start Action Buttons -->
+            <div class="mt-6 flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 md:gap-4">
+              <button onclick="GameApp.openLesson()"
+                class="btn-xmas btn-gold w-full sm:w-auto px-6 py-4 rounded-2xl text-lg md:text-xl font-bold flex items-center justify-center gap-2">
+                <span>📖</span>
+                <span class="thai-text">เข้าสู่บทเรียน</span>
+              </button>
+
+              <button onclick="GameApp.startWithAR()"
+                class="btn-xmas btn-red w-full sm:w-auto px-7 py-4 rounded-2xl text-lg md:text-xl font-bold flex items-center justify-center gap-2">
+                <span>📷</span>
+                <span class="thai-text">เปิดกล้อง AR & เริ่มผจญภัย!</span>
+              </button>
+
+              <button onclick="GameApp.startFallbackMode()"
+                class="btn-xmas btn-green w-full sm:w-auto px-6 py-4 rounded-2xl text-base md:text-lg font-bold flex items-center justify-center gap-2">
+                <span>🖱️</span>
+                <span class="thai-text">เล่นโหมดสัมผัส / เมาส์</span>
+              </button>
+            </div>
+
+            <!-- Quick Stage Jump (Optional for Teacher/Student Practice) -->
+            <div class="mt-4 pt-3 border-t border-slate-200 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-600 thai-text">
+              <span>เลือกเริ่มเฉพาะด่าน:</span>
+              <button onclick="GameApp.jumpToStage(0)" class="px-3 py-1 rounded-full bg-red-100 hover:bg-red-200 text-red-800 font-semibold transition">ด่าน 1 (Do/Does)</button>
+              <button onclick="GameApp.jumpToStage(1)" class="px-3 py-1 rounded-full bg-sky-100 hover:bg-sky-200 text-sky-800 font-semibold transition">ด่าน 2 (WH+Noun)</button>
+              <button onclick="GameApp.jumpToStage(2)" class="px-3 py-1 rounded-full bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-semibold transition">ด่าน 3 (เรียงประโยค)</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- SCREEN 1.5: LESSON REVIEW SCREEN           -->
+      <!-- ========================================== -->
+      <section id="screen-lesson" class="hidden interactive-el w-full max-w-4xl my-auto">
+        <div class="candy-border">
+          <div class="festive-card p-5 md:p-7 max-h-[84vh] flex flex-col">
+            <div class="text-center pb-3 border-b border-slate-200">
+              <div class="text-3xl md:text-4xl mb-1">🎅📖❄️🎄</div>
+              <h2 class="text-2xl sm:text-3xl font-extrabold text-red-600">
+                Christmas Grammar Lesson
+              </h2>
+              <p class="text-sm md:text-base font-bold text-emerald-800 thai-text">
+                ทบทวนความรู้ภาษาอังกฤษ ชั้น ม.1 ก่อนออกผจญภัย!
+              </p>
+            </div>
+
+            <!-- Scrollable Bilingual Lesson Cards -->
+            <div class="flex-1 overflow-y-auto space-y-4 py-4 pr-1 text-left">
+              
+              <!-- Topic 1: WH-Questions Meaning -->
+              <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4">
+                <h3 class="text-lg md:text-xl font-extrabold text-amber-900 flex items-center gap-2">
+                  <span>🌟 1. ความหมายของคำถาม WH-Questions</span>
+                </h3>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2.5 text-sm md:text-base thai-text">
+                  <div class="bg-white p-2.5 rounded-xl border border-amber-200"><strong class="text-red-600">What</strong> = อะไร (สิ่งของ/การกระทำ)</div>
+                  <div class="bg-white p-2.5 rounded-xl border border-amber-200"><strong class="text-red-600">Where</strong> = ที่ไหน (สถานที่)</div>
+                  <div class="bg-white p-2.5 rounded-xl border border-amber-200"><strong class="text-red-600">When</strong> = เมื่อไหร่ (เวลา/วัน)</div>
+                  <div class="bg-white p-2.5 rounded-xl border border-amber-200"><strong class="text-red-600">Who</strong> = ใคร (บุคคล)</div>
+                  <div class="bg-white p-2.5 rounded-xl border border-amber-200"><strong class="text-red-600">Why</strong> = ทำไม (เหตุผล)</div>
+                  <div class="bg-white p-2.5 rounded-xl border border-amber-200"><strong class="text-red-600">How</strong> = อย่างไร (วิธีการ/จำนวน)</div>
+                </div>
+              </div>
+
+              <!-- Topic 2: WH-Questions + Do / Does -->
+              <div class="bg-red-50 border-2 border-red-200 rounded-2xl p-4">
+                <h3 class="text-lg md:text-xl font-extrabold text-red-700 flex items-center gap-2">
+                  <span>🎁 2. โครงสร้าง WH-Questions + Do / Does</span>
+                </h3>
+                <p class="text-sm md:text-base text-slate-700 thai-text mt-1">
+                  ใช้ถามเหตุการณ์ทั่วไปในปัจจุบัน (Present Simple Tense) โดยวาง <strong>Do / Does</strong> ไว้หน้าประธาน และตามด้วย <strong>กริยาช่องที่ 1 (ไม่เติม s/es)</strong>
+                </p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+                  <div class="bg-white border-2 border-red-300 rounded-xl p-3">
+                    <div class="font-extrabold text-red-600 text-base md:text-lg">ใช้ Do กับประธาน: I / You / We / They / พหูพจน์</div>
+                    <ul class="text-sm text-slate-700 mt-1.5 space-y-1">
+                      <li>• Where <strong>do you</strong> live? <span class="thai-text text-slate-500">(คุณอาศัยอยู่ที่ไหน?)</span></li>
+                      <li>• When <strong>do they</strong> go to school? <span class="thai-text text-slate-500">(พวกเขาไปโรงเรียนเมื่อไหร่?)</span></li>
+                    </ul>
+                  </div>
+                  <div class="bg-white border-2 border-emerald-300 rounded-xl p-3">
+                    <div class="font-extrabold text-emerald-700 text-base md:text-lg">ใช้ Does กับประธาน: He / She / It / เอกพจน์</div>
+                    <ul class="text-sm text-slate-700 mt-1.5 space-y-1">
+                      <li>• What <strong>does she</strong> like? <span class="thai-text text-slate-500">(เธอชอบอะไร?)</span></li>
+                      <li>• Where <strong>does he</strong> play football? <span class="thai-text text-slate-500">(เขาเล่นฟุตบอลที่ไหน?)</span></li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Topic 3: WH-Questions + Noun -->
+              <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-4">
+                <h3 class="text-lg md:text-xl font-extrabold text-sky-800 flex items-center gap-2">
+                  <span>🎈 3. โครงสร้าง WH-Questions + Noun (คำนาม)</span>
+                </h3>
+                <p class="text-sm md:text-base text-slate-700 thai-text mt-1">
+                  คำถามบางคำสามารถวาง <strong>คำนาม (Noun)</strong> ต่อท้ายได้ทันทีเพื่อระบุสิ่งที่ต้องการถามให้ชัดเจนยิ่งขึ้น:
+                </p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3 text-sm md:text-base">
+                  <div class="bg-white p-3 rounded-xl border border-sky-200">
+                    <div class="font-extrabold text-sky-700">⏰ What time + ...? (เวลาเท่าไหร่)</div>
+                    <div class="text-slate-700">What time is it? <span class="thai-text text-slate-500">(ตอนนี้กี่โมง?)</span></div>
+                  </div>
+                  <div class="bg-white p-3 rounded-xl border border-sky-200">
+                    <div class="font-extrabold text-sky-700">🎨 What color + ...? (สีอะไร)</div>
+                    <div class="text-slate-700">What color is your bag? <span class="thai-text text-slate-500">(กระเป๋าคุณสีอะไร?)</span></div>
+                  </div>
+                  <div class="bg-white p-3 rounded-xl border border-sky-200">
+                    <div class="font-extrabold text-sky-700">📚 What subject / Which book...?</div>
+                    <div class="text-slate-700">What subject do you like? <span class="thai-text text-slate-500">(คุณชอบวิชาอะไร?)</span></div>
+                  </div>
+                  <div class="bg-white p-3 rounded-xl border border-sky-200">
+                    <div class="font-extrabold text-sky-700">🔢 How many + นามนับได้พหูพจน์ (กี่...)</div>
+                    <div class="text-slate-700">How many presents do you have? <span class="thai-text text-slate-500">(คุณมีของขวัญกี่กล่อง?)</span></div>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- Lesson Footer Actions -->
+            <div class="pt-3 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-center gap-3">
+              <button onclick="GameApp.goHome()"
+                class="btn-xmas btn-ice w-full sm:w-auto px-6 py-3 rounded-2xl text-base md:text-lg font-bold">
+                🏠 กลับหน้าหลัก
+              </button>
+              <button onclick="GameApp.startWithAR()"
+                class="btn-xmas btn-red w-full sm:w-auto px-7 py-3 rounded-2xl text-base md:text-lg font-bold">
+                📷 เปิดกล้อง AR & เริ่มผจญภัยเลย!
+              </button>
+              <button onclick="GameApp.startFallbackMode()"
+                class="btn-xmas btn-green w-full sm:w-auto px-6 py-3 rounded-2xl text-base md:text-lg font-bold">
+                🖱️ เล่นโหมดสัมผัส / เมาส์
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================== -->
+      <!-- SCREEN 2: ACTIVE GAMEPLAY STAGE            -->
+      <!-- ========================================== -->
+      <section id="screen-game" class="hidden w-full max-w-5xl my-auto flex flex-col items-center gap-4">
+
+        <!-- Stage Banner & Question Box -->
+        <div class="interactive-el festive-card w-full p-4 md:p-6 text-center relative">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <span id="stage-badge" class="px-3.5 py-1 rounded-full text-xs md:text-sm font-bold bg-red-600 text-white shadow">
+              Stage 1: Santa’s Question House
+            </span>
+            <span id="gesture-hint-badge" class="px-3.5 py-1 rounded-full text-xs md:text-sm font-semibold bg-amber-100 text-amber-900 border border-amber-300 thai-text">
+              👆 ชี้นิ้วค้างไว้ที่คำตอบ หรือคลิก/แตะ
+            </span>
+          </div>
+
+          <!-- Question Prompt -->
+          <div id="question-box" class="my-2">
+            <p id="question-context" class="text-sm md:text-base text-slate-500 font-medium thai-text mb-1"></p>
+            <h3 id="question-text" class="text-2xl sm:text-3xl md:text-4xl font-extrabold text-slate-900 tracking-wide leading-snug">
+              Where ___ you live?
+            </h3>
+            <p id="question-thai-hint" class="text-sm md:text-base text-emerald-700 font-semibold thai-text mt-1">
+              (คุณอาศัยอยู่ที่ไหน?)
+            </p>
+          </div>
+        </div>
+
+        <!-- STAGE 1 INTERACTION AREA: Do / Does Giant Gift Buttons -->
+        <div id="stage1-area" class="hidden w-full grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-8 max-w-2xl mt-2">
+          <button data-hand-target="true" data-choice="Do" onclick="GameApp.submitStage1('Do', this)"
+            class="interactive-el hand-target btn-xmas btn-red rounded-3xl p-6 md:p-10 flex flex-col items-center justify-center gap-2 min-h-[150px] md:min-h-[190px]">
+            <span class="text-4xl md:text-5xl">🎁</span>
+            <span class="text-4xl md:text-5xl font-extrabold tracking-wider">Do</span>
+            <span class="text-xs md:text-sm opacity-90 thai-text">ใช้กับ I / You / We / They / พหูพจน์</span>
+          </button>
+
+          <button data-hand-target="true" data-choice="Does" onclick="GameApp.submitStage1('Does', this)"
+            class="interactive-el hand-target btn-xmas btn-green rounded-3xl p-6 md:p-10 flex flex-col items-center justify-center gap-2 min-h-[150px] md:min-h-[190px]">
+            <span class="text-4xl md:text-5xl">🎄</span>
+            <span class="text-4xl md:text-5xl font-extrabold tracking-wider">Does</span>
+            <span class="text-xs md:text-sm opacity-90 thai-text">ใช้กับ He / She / It / เอกพจน์</span>
+          </button>
+        </div>
+
+        <!-- STAGE 2 INTERACTION AREA: Floating Balloons Container -->
+        <div id="stage2-area" class="hidden relative w-full h-[300px] sm:h-[340px] md:h-[370px] rounded-3xl border-2 border-dashed border-white/60 bg-sky-950/20 overflow-hidden">
+          <div class="absolute top-2 left-1/2 -translate-x-1/2 bg-white/85 px-4 py-1 rounded-full text-xs md:text-sm font-bold text-sky-900 thai-text pointer-events-none z-10">
+            👋 ปัดมือหรือแตะลูกโป่งคำศัพท์ที่ถูกต้อง!
+          </div>
+          <div id="balloon-field" class="w-full h-full relative"></div>
+        </div>
+
+        <!-- STAGE 3 INTERACTION AREA: Sentence Builder Sleigh -->
+        <div id="stage3-area" class="hidden w-full flex flex-col items-center gap-4">
+          <!-- Golden Sleigh Answer Slots -->
+          <div class="interactive-el w-full bg-amber-50/95 border-4 border-amber-400 rounded-3xl p-4 shadow-xl">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs md:text-sm font-bold text-amber-800 thai-text">🛷 เลื่อนหิมะเรียงประโยค (Sentence Sleigh):</span>
+              <button data-hand-target="true" onclick="GameApp.undoStage3Word()"
+                class="hand-target px-3 py-1 rounded-full bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs md:text-sm font-bold transition">
+                ↩️ ลบคำล่าสุด (Undo)
+              </button>
+            </div>
+            <div id="sentence-slots" class="min-h-[64px] flex flex-wrap items-center justify-center gap-2 md:gap-3 p-2 bg-white rounded-2xl border-2 border-dashed border-amber-300">
+              <span class="text-slate-400 text-sm thai-text">เลือกคำศัพท์ด้านล่างตามลำดับ...</span>
+            </div>
+          </div>
+
+          <!-- Word Bank Cards -->
+          <div id="word-bank" class="interactive-el flex flex-wrap items-center justify-center gap-3 md:gap-4 my-1">
+            <!-- Populated dynamically -->
+          </div>
+
+          <!-- Check Sentence Button -->
+          <button id="btn-check-sentence" data-hand-target="true" onclick="GameApp.checkStage3Sentence()"
+            class="interactive-el hand-target btn-xmas btn-gold px-8 py-3.5 rounded-2xl text-lg md:text-xl font-extrabold flex items-center gap-2">
+            <span>✨</span>
+            <span class="thai-text">ตรวจคำตอบ (Check Sentence)</span>
+          </button>
+        </div>
+
+      </section>
+
+      <!-- ========================================== -->
+      <!-- SCREEN 3: FINAL SUMMARY & REVIEW           -->
+      <!-- ========================================== -->
+      <section id="screen-summary" class="hidden interactive-el w-full max-w-4xl my-auto">
+        <div class="candy-border">
+          <div class="festive-card p-5 md:p-7 max-h-[82vh] flex flex-col">
+            <div class="text-center">
+              <div class="text-4xl md:text-5xl mb-1">🎉🎅🏆🎄🎉</div>
+              <h2 class="text-2xl sm:text-3xl md:text-4xl font-extrabold text-red-600">
+                Merry Christmas! ภารกิจสำเร็จ!
+              </h2>
+              <p id="summary-rank-text" class="text-base md:text-lg font-bold text-emerald-800 thai-text mt-1">
+                สุดยอดนักผจญภัยแห่งดินแดนหิมะ!
+              </p>
+
+              <!-- Score & Stars Badges -->
+              <div class="flex flex-wrap justify-center gap-3 my-4">
+                <div class="bg-amber-100 border-2 border-amber-400 rounded-2xl px-4 py-2">
+                  <div class="text-xs font-bold text-amber-800 thai-text">คะแนนรวมทั้งหมด (Total Score)</div>
+                  <div id="summary-total-score" class="text-2xl md:text-3xl font-extrabold text-red-600">0 pts</div>
+                  <div id="summary-score-breakdown" class="text-xs font-semibold text-slate-700 thai-text mt-0.5">
+                    (คะแนนตอบคำถาม 0 + โบนัสกล่องของขวัญ 0)
+                  </div>
+                </div>
+                <div class="bg-sky-100 border-2 border-sky-400 rounded-2xl px-4 py-2 flex flex-col justify-center">
+                  <div class="text-xs font-bold text-sky-800 thai-text">ดาวคริสต์มาส (Christmas Stars)</div>
+                  <div id="summary-total-stars" class="text-2xl md:text-3xl font-extrabold text-amber-500">⭐ 0 / 12</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Grammar Review List -->
+            <div class="text-sm font-bold text-slate-700 mb-2 thai-text">
+              📖 สรุปผลการเรียนรู้และเฉลยคำอธิบายทั้ง 3 ด่าน:
+            </div>
+            <div id="summary-review-list" class="flex-1 overflow-y-auto space-y-2.5 pr-1 border-y border-slate-200 py-3">
+              <!-- Populated dynamically -->
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="mt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
+              <button onclick="GameApp.restartGame()" class="btn-xmas btn-red w-full sm:w-auto px-7 py-3.5 rounded-2xl text-lg font-bold">
+                🔄 เล่นใหม่อีกครั้ง (Play Again)
+              </button>
+              <button onclick="GameApp.goHome()" class="btn-xmas btn-green w-full sm:w-auto px-7 py-3.5 rounded-2xl text-lg font-bold">
+                🏠 กลับหน้าหลัก (Home)
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ========================================== -->
+    <!-- BILINGUAL FEEDBACK MODAL OVERLAY           -->
+    <!-- ========================================== -->
+    <div id="feedback-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 interactive-el">
+      <div class="festive-card w-full max-w-lg p-5 md:p-6 text-center transform transition-all scale-100">
+        <div id="fb-icon" class="text-5xl md:text-6xl mb-1">🌟</div>
+        <h3 id="fb-title" class="text-2xl md:text-3xl font-extrabold text-emerald-700">
+          Awesome! ถูกต้อง!
+        </h3>
+        <div id="fb-answer-highlight" class="mt-2 px-4 py-2 rounded-xl bg-amber-100 border border-amber-300 text-lg md:text-xl font-bold text-slate-900">
+          Where do you live?
+        </div>
+
+        <!-- Mystery Gift Box Bonus Area (Shown when answering correctly) -->
+        <div id="mystery-gift-container" class="hidden mt-3 p-3.5 rounded-2xl bg-gradient-to-r from-amber-100 via-yellow-50 to-amber-100 border-2 border-amber-400 shadow-inner">
+          <p id="gift-prompt-text" class="text-xs md:text-sm font-bold text-amber-900 thai-text mb-2">
+            🎉 รางวัลพิเศษ! แตะหรือชี้นิ้วเปิดกล่องของขวัญสุ่มคะแนนเลย!
+          </p>
+          <button id="btn-mystery-gift" data-hand-target="true" onclick="GameApp.openMysteryGift(this)"
+            class="hand-target btn-xmas btn-gold mx-auto px-6 py-3 rounded-2xl flex items-center justify-center gap-3 bob-anim">
+            <span class="text-4xl">🎁</span>
+            <span class="text-base md:text-lg font-extrabold thai-text">เปิดกล่องของขวัญสุ่มคะแนน!</span>
+          </button>
+          <div id="gift-reward-result" class="hidden text-lg md:text-xl font-extrabold text-red-600 thai-text animate-bounce mt-1">
+            ✨ ยินดีด้วย! คุณได้รับโบนัสพิเศษ +15 คะแนน! ✨
+          </div>
+        </div>
+
+        <!-- English & Thai Grammar Explanation -->
+        <div class="mt-3 bg-sky-50 border-2 border-sky-200 rounded-2xl p-3.5 text-left space-y-1.5">
+          <p id="fb-en-rule" class="text-sm md:text-base font-bold text-sky-900">
+            Rule: Use "do" with I, you, we, they.
+          </p>
+          <p id="fb-th-rule" class="text-sm md:text-base text-slate-700 thai-text leading-relaxed">
+            คำอธิบาย: ประธานคือ "you" จึงใช้กริยาช่วย "do" ในประโยคคำถาม Present Simple
+          </p>
+        </div>
+
+        <button id="fb-action-btn" data-hand-target="true" onclick="GameApp.handleFeedbackNext()"
+          class="hand-target btn-xmas btn-green mt-4 w-full py-3.5 rounded-2xl text-lg md:text-xl font-bold">
+          ข้อต่อไป (Next) ➡️
+        </button>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- STAGE TRANSITION CELEBRATION MODAL         -->
+    <!-- ========================================== -->
+    <div id="stage-clear-modal" class="hidden fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4 interactive-el">
+      <div class="candy-border w-full max-w-md">
+        <div class="festive-card p-6 text-center">
+          <div class="text-5xl mb-2">🎁✨🎄✨🎁</div>
+          <h3 id="sc-title" class="text-2xl md:text-3xl font-extrabold text-red-600">Stage 1 Complete!</h3>
+          <p id="sc-subtitle" class="text-base md:text-lg font-semibold text-emerald-800 thai-text mt-1">
+            ผ่านด่านหมู่บ้านซานตาคลอสแล้ว!
+          </p>
+          <div class="my-4 py-3 px-4 rounded-2xl bg-amber-50 border-2 border-amber-300">
+            <div class="text-sm text-slate-600 thai-text">รางวัลที่ได้รับ</div>
+            <div id="sc-stars" class="text-3xl font-extrabold text-amber-500 mt-1">⭐⭐⭐⭐</div>
+          </div>
+          <button data-hand-target="true" onclick="GameApp.proceedNextStage()"
+            class="hand-target btn-xmas btn-gold w-full py-3.5 rounded-2xl text-lg md:text-xl font-extrabold">
+            เดินทางสู่ด่านต่อไป 🚀
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- FOOTER HINT BAR -->
+    <footer class="w-full px-4 py-2 text-center text-xs text-white/90 drop-shadow pointer-events-none">
+      <span class="bg-slate-900/50 px-3 py-1 rounded-full thai-text">
+        🎄 Christmas Snow Wonderland AR • สื่อการเรียนรู้ภาษาอังกฤษ ชั้น ม.1 (WH-Questions)
+      </span>
+    </footer>
+
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT MODULES: AUDIO, VFX, HAND TRACKING, QUESTION BANK & ENGINE -->
+  <!-- ===================================================================== -->
+  <script>
+    /**
+     * 1. PROCEDURAL CHRISTMAS AUDIO ENGINE (Web Audio API)
+     * Synthesizes cheerful public-domain Christmas music ("Jingle Bells")
+     * and crisp sound effects without external audio file dependencies.
+     */
+    const AudioEngine = (() => {
+      let ctx = null;
+      let masterGain = null;
+      let isMuted = false;
+      let volume = 0.45;
+      let bgmTimer = null;
+      let noteIndex = 0;
+
+      // Jingle Bells Chorus Melody (Frequency in Hz, Duration in beats)
+      const jingleBells = [
+        [659.25, 0.5], [659.25, 0.5], [659.25, 1.0],
+        [659.25, 0.5], [659.25, 0.5], [659.25, 1.0],
+        [659.25, 0.5], [783.99, 0.5], [523.25, 0.75], [587.33, 0.25], [659.25, 2.0],
+        [698.46, 0.5], [698.46, 0.5], [698.46, 0.75], [698.46, 0.25],
+        [698.46, 0.5], [659.25, 0.5], [659.25, 0.5], [659.25, 0.25], [659.25, 0.25],
+        [659.25, 0.5], [587.33, 0.5], [587.33, 0.5], [659.25, 0.5], [587.33, 1.0], [783.99, 1.0]
+      ];
+
+      function init() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          ctx = new AudioCtx();
+          masterGain = ctx.createGain();
+          masterGain.gain.value = isMuted ? 0 : volume;
+          masterGain.connect(ctx.destination);
+        }
+        if (ctx.state === 'suspended') {
+          ctx.resume();
+        }
+      }
+
+      function playTone(freq, duration, type = 'triangle', gainVal = 0.18, delay = 0) {
+        if (isMuted) return;
+        init();
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(masterGain);
+
+        osc.start(now);
+        osc.stop(now + duration + 0.03);
+      }
+
+      function startBGM() {
+        init();
+        if (bgmTimer) return;
+        const tempoMs = 380;
+        const playNext = () => {
+          if (!isMuted && ctx && ctx.state === 'running') {
+            const [freq, beats] = jingleBells[noteIndex % jingleBells.length];
+            // Music-box bell timbre
+            playTone(freq, beats * 0.36, 'sine', 0.07);
+            playTone(freq * 2, beats * 0.2, 'triangle', 0.025);
+            noteIndex++;
+            bgmTimer = setTimeout(playNext, beats * tempoMs);
+          } else {
+            bgmTimer = setTimeout(playNext, 500);
+          }
+        };
+        playNext();
+      }
+
+      function playSelectBell() {
+        playTone(1046.5, 0.25, 'sine', 0.18, 0);
+        playTone(1318.5, 0.35, 'sine', 0.14, 0.06);
+      }
+
+      function playBalloonPop() {
+        init();
+        if (isMuted) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(300, now);
+        osc.frequency.exponentialRampToValueAtTime(950, now + 0.09);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        osc.connect(gain);
+        gain.connect(masterGain);
+        osc.start(now);
+        osc.stop(now + 0.11);
+      }
+
+      function playCorrect() {
+        // Festive sparkling arpeggio
+        playTone(523.25, 0.22, 'triangle', 0.22, 0);
+        playTone(659.25, 0.22, 'triangle', 0.22, 0.09);
+        playTone(783.99, 0.22, 'triangle', 0.22, 0.18);
+        playTone(1046.50, 0.55, 'sine', 0.26, 0.27);
+      }
+
+      function playWrong() {
+        // Gentle low sleigh-bump tone
+        playTone(246.94, 0.25, 'sawtooth', 0.12, 0);
+        playTone(220.00, 0.38, 'sawtooth', 0.12, 0.18);
+      }
+
+      function playStageFanfare() {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+        const times = [0, 0.12, 0.24, 0.36, 0.55, 0.7];
+        notes.forEach((n, i) => playTone(n, 0.35, 'triangle', 0.24, times[i]));
+      }
+
+      function toggleMute() {
+        init();
+        isMuted = !isMuted;
+        if (masterGain) {
+          masterGain.gain.value = isMuted ? 0 : volume;
+        }
+        document.getElementById('btn-mute').textContent = isMuted ? '🔇' : '🔊';
+      }
+
+      function setVolume(val) {
+        init();
+        volume = parseFloat(val);
+        if (volume > 0 && isMuted) {
+          isMuted = false;
+          document.getElementById('btn-mute').textContent = '🔊';
+        }
+        if (masterGain && !isMuted) {
+          masterGain.gain.value = volume;
+        }
+      }
+
+      return {
+        startBGM,
+        playSelectBell,
+        playBalloonPop,
+        playCorrect,
+        playWrong,
+        playStageFanfare,
+        toggleMute,
+        setVolume
+      };
+    })();
+
+    /**
+     * 2. PARTICLE & SNOWFALL VFX ENGINE
+     * Renders continuous falling snow particles, golden star bursts on correct answers,
+     * and festive gift confetti explosions on stage completion.
+     */
+    const VFXEngine = (() => {
+      const canvas = document.getElementById('vfx-canvas');
+      const ctx = canvas.getContext('2d');
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      const snowflakes = [];
+      const burstParticles = [];
+
+      function resize() {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+      }
+
+      function initSnow() {
+        snowflakes.length = 0;
+        const count = Math.min(95, Math.floor(width / 14));
+        for (let i = 0; i < count; i++) {
+          snowflakes.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            r: Math.random() * 3.5 + 1.5,
+            speedY: Math.random() * 1.4 + 0.6,
+            drift: Math.random() * 0.8 - 0.4,
+            alpha: Math.random() * 0.6 + 0.35
+          });
+        }
+      }
+
+      function spawnStarBurst(x, y, count = 28) {
+        const colors = ['#FFD700', '#FFF59D', '#FF5252', '#69F0AE', '#40C4FF'];
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + (Math.random() * 0.3);
+          const speed = Math.random() * 6 + 2.5;
+          burstParticles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 1.5,
+            size: Math.random() * 8 + 5,
+            color: colors[i % colors.length],
+            life: 1.0,
+            decay: Math.random() * 0.02 + 0.015,
+            shape: i % 2 === 0 ? 'star' : 'confetti',
+            rot: Math.random() * Math.PI
+          });
+        }
+      }
+
+      function spawnGiftExplosion() {
+        spawnStarBurst(width * 0.3, height * 0.4, 35);
+        spawnStarBurst(width * 0.7, height * 0.4, 35);
+        spawnStarBurst(width * 0.5, height * 0.3, 45);
+      }
+
+      function drawStar(x, y, r, color, alpha, rot) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rot);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        for (let i = 0; i < 5; i++) {
+          ctx.lineTo(Math.cos((18 + i * 72) * Math.PI / 180) * r,
+                     -Math.sin((18 + i * 72) * Math.PI / 180) * r);
+          ctx.lineTo(Math.cos((54 + i * 72) * Math.PI / 180) * (r * 0.45),
+                     -Math.sin((54 + i * 72) * Math.PI / 180) * (r * 0.45));
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function loop() {
+        ctx.clearRect(0, 0, width, height);
+
+        // Draw Falling Snow
+        for (const s of snowflakes) {
+          s.y += s.speedY;
+          s.x += s.drift + Math.sin(s.y * 0.015) * 0.35;
+          if (s.y > height + 10) {
+            s.y = -10;
+            s.x = Math.random() * width;
+          }
+          if (s.x > width) s.x = 0;
+          if (s.x < 0) s.x = width;
+
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 255, 255, ${s.alpha})`;
+          ctx.fill();
+        }
+
+        // Draw Burst Particles
+        for (let i = burstParticles.length - 1; i >= 0; i--) {
+          const p = burstParticles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.14; // gravity
+          p.rot += 0.08;
+          p.life -= p.decay;
+
+          if (p.life <= 0) {
+            burstParticles.splice(i, 1);
+            continue;
+          }
+
+          if (p.shape === 'star') {
+            drawStar(p.x, p.y, p.size, p.color, p.life, p.rot);
+          } else {
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.globalAlpha = p.life;
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+            ctx.restore();
+          }
+        }
+
+        requestAnimationFrame(loop);
+      }
+
+      window.addEventListener('resize', () => {
+        resize();
+        initSnow();
+      });
+
+      resize();
+      initSnow();
+      loop();
+
+      return { spawnStarBurst, spawnGiftExplosion };
+    })();
+
+    /**
+     * 3. MEDIAPIPE HAND TRACKING & GESTURE INTERACTION ENGINE
+     * Tracks Index Finger Tip (Landmark 8) in real time, renders a glowing magic wand cursor
+     * + mini hand skeleton preview, supports Dwell-to-Tap (with anti-accidental cooldown)
+     * and Fast Swipe velocity detection for Stage 2 Balloon Pop!
+     */
+    const HandTracker = (() => {
+      const videoEl = document.getElementById('webcam-video');
+      const canvas = document.getElementById('hand-canvas');
+      const ctx = canvas.getContext('2d');
+
+      let isRunning = false;
+      let mpHands = null;
+      let cameraStream = null;
+      let animId = null;
+
+      // Pointer State
+      let pointerX = -200;
+      let pointerY = -200;
+      let prevX = -200;
+      let prevY = -200;
+      let handVelocity = 0;
+      let handDetected = false;
+      let latestLandmarks = null;
+
+      // Dwell / Anti-repeat click protection
+      let hoveredElement = null;
+      let hoverStartTime = 0;
+      const DWELL_DURATION_MS = 950; // Hold finger on target for 0.95s to activate
+      let lastTriggerTime = 0;
+      const TRIGGER_COOLDOWN_MS = 1200;
+
+      function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      function updateStatusUI(active, label) {
+        const dot = document.getElementById('cam-status-dot');
+        const text = document.getElementById('cam-status-text');
+        if (active) {
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping';
+          text.textContent = label || 'กล้อง AR พร้อม (ใช้มือชี้/ปัด)';
+        } else {
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+          text.textContent = label || 'โหมดเมาส์/สัมผัส';
+        }
+      }
+
+      async function start() {
+        if (isRunning) return true;
+        try {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            throw new Error('Camera API unavailable');
+          }
+
+          cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+            audio: false
+          });
+
+          videoEl.srcObject = cameraStream;
+          await videoEl.play();
+          videoEl.classList.add('active');
+
+          if (typeof Hands !== 'undefined') {
+            mpHands = new Hands({
+              locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+            });
+            mpHands.setOptions({
+              maxNumHands: 1,
+              modelComplexity: 1,
+              minDetectionConfidence: 0.6,
+              minTrackingConfidence: 0.55
+            });
+            mpHands.onResults(onHandResults);
+          }
+
+          isRunning = true;
+          updateStatusUI(true, 'กำลังตรวจจับมือ...');
+          processVideoLoop();
+          return true;
+        } catch (err) {
+          console.warn('Webcam fallback activated:', err);
+          stop();
+          updateStatusUI(false, 'โหมดเมาส์/สัมผัส (ไม่พบกล้อง)');
+          return false;
+        }
+      }
+
+      function stop() {
+        isRunning = false;
+        handDetected = false;
+        latestLandmarks = null;
+        if (animId) cancelAnimationFrame(animId);
+        if (cameraStream) {
+          cameraStream.getTracks().forEach(t => t.stop());
+          cameraStream = null;
+        }
+        videoEl.classList.remove('active');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        clearHover();
+        updateStatusUI(false, 'โหมดเมาส์/สัมผัส');
+      }
+
+      async function processVideoLoop() {
+        if (!isRunning) return;
+        if (mpHands && videoEl.readyState >= 2) {
+          try {
+            await mpHands.send({ image: videoEl });
+          } catch (e) {
+            // Frame skip safety
+          }
+        }
+        renderOverlay();
+        animId = requestAnimationFrame(processVideoLoop);
+      }
+
+      function onHandResults(results) {
+        if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+          const landmarks = results.multiHandLandmarks[0];
+          latestLandmarks = landmarks;
+          handDetected = true;
+          updateStatusUI(true, 'ตรวจพบมือแล้ว! ✋');
+
+          // Index Finger Tip is Landmark 8 (Mirror X coordinate to match mirrored video)
+          const tip = landmarks[8];
+          const nx = (1 - tip.x) * canvas.width;
+          const ny = tip.y * canvas.height;
+
+          prevX = pointerX;
+          prevY = pointerY;
+          // Smooth jitter filtering
+          pointerX = prevX < 0 ? nx : prevX * 0.35 + nx * 0.65;
+          pointerY = prevY < 0 ? ny : prevY * 0.35 + ny * 0.65;
+
+          const dx = pointerX - prevX;
+          const dy = pointerY - prevY;
+          handVelocity = Math.hypot(dx, dy);
+
+          checkInteractiveHit(pointerX, pointerY, handVelocity);
+        } else {
+          handDetected = false;
+          latestLandmarks = null;
+          clearHover();
+          updateStatusUI(true, 'ยกมือขึ้นหน้ากล้อง 🖐️');
+        }
+      }
+
+      function clearHover() {
+        if (hoveredElement) {
+          hoveredElement.classList.remove('hand-hovered');
+          hoveredElement = null;
+        }
+        hoverStartTime = 0;
+      }
+
+      function checkInteractiveHit(x, y, velocity) {
+        const now = performance.now();
+        const targets = document.querySelectorAll('.hand-target, .ar-balloon');
+        let hitEl = null;
+
+        for (const el of targets) {
+          // Skip hidden elements
+          if (el.offsetParent === null) continue;
+          const rect = el.getBoundingClientRect();
+          const pad = 12; // Generous hit padding for students
+          if (x >= rect.left - pad && x <= rect.right + pad &&
+              y >= rect.top - pad && y <= rect.bottom + pad) {
+            hitEl = el;
+            break;
+          }
+        }
+
+        if (!hitEl) {
+          clearHover();
+          return;
+        }
+
+        // Prevent accidental double triggers
+        if (now - lastTriggerTime < TRIGGER_COOLDOWN_MS) {
+          return;
+        }
+
+        // Stage 2 Balloon: Instant pop on swipe or touch!
+        if (hitEl.classList.contains('ar-balloon')) {
+          lastTriggerTime = now;
+          clearHover();
+          hitEl.click();
+          return;
+        }
+
+        // Standard Buttons / Word Cards: Dwell charge ring
+        if (hoveredElement !== hitEl) {
+          clearHover();
+          hoveredElement = hitEl;
+          hoveredElement.classList.add('hand-hovered');
+          hoverStartTime = now;
+        } else {
+          const elapsed = now - hoverStartTime;
+          if (elapsed >= DWELL_DURATION_MS) {
+            lastTriggerTime = now;
+            const targetToClick = hoveredElement;
+            clearHover();
+            targetToClick.click();
+          }
+        }
+      }
+
+      function renderOverlay() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        if (!isRunning || !handDetected || !latestLandmarks) return;
+
+        // 1. Draw Mini Hand Skeleton in Bottom-Right Corner so player sees real-time tracking
+        const boxW = 140;
+        const boxH = 105;
+        const boxX = canvas.width - boxW - 14;
+        const boxY = canvas.height - boxH - 42;
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+        ctx.strokeStyle = '#38BDF8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(boxX, boxY, boxW, boxH, 14);
+        ctx.fill();
+        ctx.stroke();
+
+        // Draw skeleton dots inside mini-box
+        ctx.fillStyle = '#FFD700';
+        for (let i = 0; i < latestLandmarks.length; i++) {
+          const lm = latestLandmarks[i];
+          const mx = boxX + (1 - lm.x) * boxW;
+          const my = boxY + lm.y * boxH;
+          ctx.beginPath();
+          ctx.arc(mx, my, i === 8 ? 4.5 : 2.2, 0, Math.PI * 2);
+          ctx.fillStyle = i === 8 ? '#FF5252' : '#69F0AE';
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // 2. Draw Glowing Magical Christmas Wand Cursor at Index Finger Tip
+        ctx.save();
+        const glow = ctx.createRadialGradient(pointerX, pointerY, 4, pointerX, pointerY, 34);
+        glow.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+        glow.addColorStop(0.45, 'rgba(255, 215, 0, 0.75)');
+        glow.addColorStop(1, 'rgba(255, 215, 0, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(pointerX, pointerY, 34, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Dwell Charge Progress Ring when hovering over a button
+        if (hoveredElement && hoverStartTime > 0) {
+          const progress = Math.min(1, (performance.now() - hoverStartTime) / DWELL_DURATION_MS);
+          ctx.strokeStyle = '#10B981';
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.arc(pointerX, pointerY, 26, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+          ctx.stroke();
+        }
+
+        // Center Star Tip
+        ctx.fillStyle = '#D32F2F';
+        ctx.beginPath();
+        ctx.arc(pointerX, pointerY, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      return {
+        start,
+        stop,
+        isActive: () => isRunning
+      };
+    })();
+
+    /**
+     * 4. GRADE 7 (ม.1) CURRICULUM QUESTION BANK
+     * Covers WH-Questions + Do/Does, WH-Questions + Noun, and Word Ordering.
+     * Verified grammar with English rules and clear Thai explanations.
+     */
+    const QUESTION_BANK = [
+      // STAGE 1: Santa's Question House (WH-Questions + Do / Does)
+      {
+        stage: 0,
+        stageName: "Stage 1: Santa’s Question House",
+        locationTh: "หมู่บ้านซานตาคลอส • WH-Questions + Do / Does",
+        context: "ซานตาคลอสถามเกี่ยวกับที่อยู่ของคุณ:",
+        prompt: "Where ___ you live?",
+        thaiHint: "(คุณอาศัยอยู่ที่ไหน?)",
+        answer: "Do",
+        fullSentence: "Where do you live?",
+        enRule: 'Use "do" with plural subjects and "I / you / we / they".',
+        thRule: 'ประธานคือ "you" จึงต้องใช้กริยาช่วย "do" ในประโยคคำถาม Present Simple'
+      },
+      {
+        stage: 0,
+        stageName: "Stage 1: Santa’s Question House",
+        locationTh: "หมู่บ้านซานตาคลอส • WH-Questions + Do / Does",
+        context: "เอลฟ์กำลังเลือกของขวัญให้เด็กหญิงคนหนึ่ง:",
+        prompt: "What ___ she like?",
+        thaiHint: "(เธอชอบอะไร?)",
+        answer: "Does",
+        fullSentence: "What does she like?",
+        enRule: 'Use "does" with singular third-person subjects (he, she, it).',
+        thRule: 'ประธานคือ "she" (เอกพจน์บุรุษที่ 3) จึงต้องใช้กริยาช่วย "does"'
+      },
+      {
+        stage: 0,
+        stageName: "Stage 1: Santa’s Question House",
+        locationTh: "หมู่บ้านซานตาคลอส • WH-Questions + Do / Does",
+        context: "ถามเวลาไปโรงเรียนของเด็ก ๆ ในหมู่บ้าน:",
+        prompt: "When ___ they go to school?",
+        thaiHint: "(พวกเขาไปโรงเรียนเมื่อไหร่?)",
+        answer: "Do",
+        fullSentence: "When do they go to school?",
+        enRule: 'Use "do" with the plural pronoun "they".',
+        thRule: 'ประธานคือ "they" (พหูพจน์) จึงต้องใช้กริยาช่วย "do"'
+      },
+      {
+        stage: 0,
+        stageName: "Stage 1: Santa’s Question House",
+        locationTh: "หมู่บ้านซานตาคลอส • WH-Questions + Do / Does",
+        context: "ถามสถานที่เล่นฟุตบอลของรูดอล์ฟ:",
+        prompt: "Where ___ he play football?",
+        thaiHint: "(เขาเล่นฟุตบอลที่ไหน?)",
+        answer: "Does",
+        fullSentence: "Where does he play football?",
+        enRule: 'Use "does" with "he" (singular subject). Notice "play" stays in base form.',
+        thRule: 'ประธานคือ "he" จึงใช้ "does" และคำกริยาหลัก "play" ไม่ต้องเติม s'
+      },
+
+      // STAGE 2: Snowball Balloon Pop (WH-Questions + Noun)
+      {
+        stage: 1,
+        stageName: "Stage 2: Snowball Balloon Pop",
+        locationTh: "ปราสาทน้ำแข็ง • WH-Questions + Noun",
+        context: "A: ___ is it?   B: It’s 8 o’clock. (แปดโมงตรง)",
+        prompt: "___ is it?",
+        thaiHint: "(ตอนนี้เวลาเท่าไหร่?)",
+        answer: "What time",
+        options: ["What time", "What color", "How many", "Which book"],
+        fullSentence: "What time is it?",
+        enRule: 'Use "What time" to ask about clock time.',
+        thRule: 'คำตอบบอกเวลา (8 o’clock) จึงใช้ "What time" เพื่อถามเวลา'
+      },
+      {
+        stage: 1,
+        stageName: "Stage 2: Snowball Balloon Pop",
+        locationTh: "ปราสาทน้ำแข็ง • WH-Questions + Noun",
+        context: "A: ___ is your Christmas bag?   B: It’s red. (สีแดง)",
+        prompt: "___ is your Christmas bag?",
+        thaiHint: "(กระเป๋าคริสต์มาสของคุณสีอะไร?)",
+        answer: "What color",
+        options: ["What color", "What subject", "How much", "What time"],
+        fullSentence: "What color is your Christmas bag?",
+        enRule: 'Use "What color" when asking about colors.',
+        thRule: 'คำตอบบอกสี (It’s red.) จึงใช้ "What color" เพื่อถามสี'
+      },
+      {
+        stage: 1,
+        stageName: "Stage 2: Snowball Balloon Pop",
+        locationTh: "ปราสาทน้ำแข็ง • WH-Questions + Noun",
+        context: "A: ___ do you like?   B: I like English. (วิชาภาษาอังกฤษ)",
+        prompt: "___ do you like?",
+        thaiHint: "(คุณชอบวิชาอะไร?)",
+        answer: "What subject",
+        options: ["What subject", "Which book", "What time", "How many"],
+        fullSentence: "What subject do you like?",
+        enRule: 'Use "What subject" to ask about school subjects.',
+        thRule: 'คำตอบคือวิชาเรียน (English) จึงใช้ "What subject" (วิชาอะไร)'
+      },
+      {
+        stage: 1,
+        stageName: "Stage 2: Snowball Balloon Pop",
+        locationTh: "ปราสาทน้ำแข็ง • WH-Questions + Noun",
+        context: "A: ___ reindeer does Santa have?   B: He has nine reindeer. (9 ตัว)",
+        prompt: "___ reindeer does Santa have?",
+        thaiHint: "(ซานต้ามีกวางเรนเดียร์กี่ตัว?)",
+        answer: "How many",
+        options: ["How many", "How much", "What color", "What subject"],
+        fullSentence: "How many reindeer does Santa have?",
+        enRule: 'Use "How many" + countable noun to ask about quantity.',
+        thRule: 'กวางเรนเดียร์นับจำนวนได้ (9 ตัว) จึงใช้ "How many" (จำนวนเท่าไหร่)'
+      },
+
+      // STAGE 3: Christmas Sentence Challenge (Word Ordering)
+      {
+        stage: 2,
+        stageName: "Stage 3: Christmas Sentence Challenge",
+        locationTh: "โรงงานของขวัญ • เรียงประโยคคำถามให้ถูกต้อง",
+        context: "เรียงคำศัพท์เพื่อถามว่าซานตาคลอสอาศัยอยู่ที่ไหน:",
+        prompt: "Arrange the words into a question:",
+        thaiHint: "(ซานตาคลอสอาศัยอยู่ที่ไหน?)",
+        words: ["Where", "does", "Santa", "live?"],
+        answer: "Where does Santa live?",
+        fullSentence: "Where does Santa live?",
+        enRule: 'Structure: WH-word (Where) + does + Subject (Santa) + Base Verb (live)?',
+        thRule: 'โครงสร้าง: คำแสดงคำถาม (Where) + does + ประธานเอกพจน์ (Santa) + กริยาช่อง 1 (live)?'
+      },
+      {
+        stage: 2,
+        stageName: "Stage 3: Christmas Sentence Challenge",
+        locationTh: "โรงงานของขวัญ • เรียงประโยคคำถามให้ถูกต้อง",
+        context: "เรียงคำศัพท์เพื่อถามว่าคุณต้องการของขวัญอะไร:",
+        prompt: "Arrange the words into a question:",
+        thaiHint: "(คุณต้องการอะไร?)",
+        words: ["What", "do", "you", "want?"],
+        answer: "What do you want?",
+        fullSentence: "What do you want?",
+        enRule: 'Structure: WH-word (What) + do + Subject (you) + Base Verb (want)?',
+        thRule: 'โครงสร้าง: คำแสดงคำถาม (What) + do + ประธาน (you) + กริยาช่อง 1 (want)?'
+      },
+      {
+        stage: 2,
+        stageName: "Stage 3: Christmas Sentence Challenge",
+        locationTh: "โรงงานของขวัญ • เรียงประโยคคำถามให้ถูกต้อง",
+        context: "เรียงคำศัพท์เพื่อถามว่าคุณมีกล่องของขวัญกี่กล่อง:",
+        prompt: "Arrange the words into a question:",
+        thaiHint: "(คุณมีของขวัญกี่กล่อง?)",
+        words: ["How many", "presents", "do", "you", "have?"],
+        answer: "How many presents do you have?",
+        fullSentence: "How many presents do you have?",
+        enRule: 'Structure: How many + Plural Noun (presents) + do + you + have?',
+        thRule: 'โครงสร้าง: How many + คำนามพหูพจน์ (presents) + do + ประธาน (you) + กริยา (have)?'
+      },
+      {
+        stage: 2,
+        stageName: "Stage 3: Christmas Sentence Challenge",
+        locationTh: "โรงงานของขวัญ • เรียงประโยคคำถามให้ถูกต้อง",
+        context: "เรียงคำศัพท์เพื่อถามว่างานปาร์ตี้คริสต์มาสเริ่มกี่โมง:",
+        prompt: "Arrange the words into a question:",
+        thaiHint: "(งานปาร์ตี้เริ่มเวลาเท่าไหร่?)",
+        words: ["What time", "does", "the party", "start?"],
+        answer: "What time does the party start?",
+        fullSentence: "What time does the party start?",
+        enRule: 'Structure: What time + does + Singular Subject (the party) + Base Verb (start)?',
+        thRule: 'โครงสร้าง: What time + does + ประธานเอกพจน์ (the party) + กริยาช่อง 1 (start)?'
+      }
+    ];
+
+    /**
+     * 5. MAIN GAME STATE & UI CONTROLLER
+     */
+    const GameApp = (() => {
+      let currentIndex = 0;
+      let baseScore = 0;
+      let bonusScore = 0;
+      let stars = 0;
+      let answeredCorrectlySet = new Set();
+      let mysteryGiftOpenedForCurrent = false;
+      let selectedWordsStage3 = [];
+      let balloonAnimId = null;
+      let balloonObjects = [];
+
+      // Screen References
+      const screens = {
+        start: document.getElementById('screen-start'),
+        lesson: document.getElementById('screen-lesson'),
+        game: document.getElementById('screen-game'),
+        summary: document.getElementById('screen-summary')
+      };
+
+      function showScreen(name) {
+        Object.values(screens).forEach(s => s.classList.add('hidden'));
+        screens[name].classList.remove('hidden');
+
+        const isGame = name === 'game';
+        document.getElementById('gameplay-stats').classList.toggle('hidden', !isGame);
+        document.getElementById('btn-home').classList.toggle('hidden', name === 'start');
+      }
+
+      function openLesson() {
+        try {
+          AudioEngine.startBGM();
+          AudioEngine.playSelectBell();
+        } catch (e) {}
+        document.getElementById('hud-location-label').textContent = 'บทเรียนทบทวนความรู้ • ม.1';
+        showScreen('lesson');
+      }
+
+      function startWithAR() {
+        try {
+          AudioEngine.startBGM();
+          AudioEngine.playSelectBell();
+        } catch (e) {}
+        // Immediately enter the game so buttons never hang on camera permissions
+        beginAdventure(0);
+        // Request AR camera & MediaPipe asynchronously in the background
+        HandTracker.start().catch(() => {});
+      }
+
+      function startFallbackMode() {
+        try {
+          AudioEngine.startBGM();
+          AudioEngine.playSelectBell();
+        } catch (e) {}
+        try {
+          HandTracker.stop();
+        } catch (e) {}
+        beginAdventure(0);
+      }
+
+      function jumpToStage(stageNum) {
+        try {
+          AudioEngine.startBGM();
+          AudioEngine.playSelectBell();
+        } catch (e) {}
+        const firstIdx = QUESTION_BANK.findIndex(q => q.stage === stageNum);
+        beginAdventure(firstIdx >= 0 ? firstIdx : 0);
+      }
+
+      function beginAdventure(startIdx = 0) {
+        currentIndex = startIdx;
+        baseScore = 0;
+        bonusScore = 0;
+        stars = 0;
+        answeredCorrectlySet.clear();
+        updateHUD();
+        showScreen('game');
+        loadQuestion(currentIndex);
+      }
+
+      function restartGame() {
+        AudioEngine.playSelectBell();
+        beginAdventure(0);
+      }
+
+      function goHome() {
+        AudioEngine.playSelectBell();
+        stopBalloonAnimation();
+        document.getElementById('feedback-modal').classList.add('hidden');
+        document.getElementById('stage-clear-modal').classList.add('hidden');
+        document.getElementById('hud-location-label').textContent = 'หมู่บ้านซานตาคลอส • ม.1';
+        showScreen('start');
+      }
+
+      async function toggleCamera() {
+        AudioEngine.playSelectBell();
+        if (HandTracker.isActive()) {
+          HandTracker.stop();
+        } else {
+          await HandTracker.start();
+        }
+      }
+
+      function getTotalScore() {
+        return baseScore + bonusScore;
+      }
+
+      function updateHUD() {
+        document.getElementById('hud-stars').textContent = `${stars} / ${QUESTION_BANK.length}`;
+        document.getElementById('hud-score').textContent = `${getTotalScore()} pts`;
+        const pct = Math.round(((currentIndex) / QUESTION_BANK.length) * 100);
+        document.getElementById('hud-progress-bar').style.width = `${pct}%`;
+        document.getElementById('hud-step-text').textContent = `${Math.min(currentIndex + 1, QUESTION_BANK.length)}/${QUESTION_BANK.length}`;
+      }
+
+      function update3DStageLandmark(stage) {
+        try {
+          const landmark = document.getElementById('stage-3d-landmark');
+          if (!landmark) return;
+          landmark.innerHTML = '';
+          if (stage === 0) {
+            landmark.innerHTML = `
+              <a-box color="#D32F2F" width="1.6" height="1.2" depth="1.2" position="0 0.6 0"></a-box>
+              <a-cone color="#FFFFFF" radius-bottom="1.35" height="0.85" position="0 1.6 0" rotation="0 45 0"></a-cone>
+              <a-box color="#FFD700" width="0.35" height="0.65" depth="0.08" position="0 0.35 0.61"></a-box>
+            `;
+          } else if (stage === 1) {
+            landmark.innerHTML = `
+              <a-cylinder color="#81D4FA" radius="0.35" height="1.8" position="-0.7 0.9 0"></a-cylinder>
+              <a-cylinder color="#B3E5FC" radius="0.45" height="2.3" position="0 1.15 0"></a-cylinder>
+              <a-cylinder color="#81D4FA" radius="0.35" height="1.8" position="0.7 0.9 0"></a-cylinder>
+              <a-cone color="#E1F5FE" radius-bottom="0.52" height="0.7" position="0 2.65 0"></a-cone>
+            `;
+          } else {
+            landmark.innerHTML = `
+              <a-box color="#2E7D32" width="1.5" height="1.0" depth="1.1" position="0 0.5 0"></a-box>
+              <a-box color="#D32F2F" width="1.55" height="0.18" depth="1.15" position="0 0.55 0"></a-box>
+              <a-box color="#FFD700" width="0.2" height="1.05" depth="1.15" position="0 0.5 0"></a-box>
+            `;
+          }
+        } catch (e) {
+          console.warn('3D landmark update skipped:', e);
+        }
+      }
+
+      function loadQuestion(idx) {
+        stopBalloonAnimation();
+        const q = QUESTION_BANK[idx];
+        if (!q) return;
+
+        updateHUD();
+        update3DStageLandmark(q.stage);
+
+        document.getElementById('hud-location-label').textContent = q.locationTh;
+        document.getElementById('stage-badge').textContent = q.stageName;
+        document.getElementById('question-context').textContent = q.context;
+        document.getElementById('question-text').textContent = q.prompt;
+        document.getElementById('question-thai-hint').textContent = q.thaiHint;
+
+        const s1 = document.getElementById('stage1-area');
+        const s2 = document.getElementById('stage2-area');
+        const s3 = document.getElementById('stage3-area');
+        s1.classList.add('hidden');
+        s2.classList.add('hidden');
+        s3.classList.add('hidden');
+
+        if (q.stage === 0) {
+          document.getElementById('gesture-hint-badge').textContent = '👆 ชี้นิ้วค้างไว้ที่คำตอบ หรือคลิก/แตะ';
+          s1.classList.remove('hidden');
+        } else if (q.stage === 1) {
+          document.getElementById('gesture-hint-badge').textContent = '👋 ปัดมือหรือแตะลูกโป่งคำศัพท์ที่ถูกต้อง';
+          s2.classList.remove('hidden');
+          setupStage2Balloons(q);
+        } else if (q.stage === 2) {
+          document.getElementById('gesture-hint-badge').textContent = '✨ แตะหรือชี้นิ้วเลือกคำมาเรียงบนเลื่อนหิมะ';
+          s3.classList.remove('hidden');
+          setupStage3Words(q);
+        }
+      }
+
+      /* ---------------- STAGE 1: Do / Does ---------------- */
+      function submitStage1(choice, btnEl) {
+        const q = QUESTION_BANK[currentIndex];
+        const rect = btnEl ? btnEl.getBoundingClientRect() : { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 0, height: 0 };
+        const fxX = rect.left + rect.width / 2;
+        const fxY = rect.top + rect.height / 2;
+        evaluateAnswer(choice === q.answer, choice, fxX, fxY);
+      }
+
+      /* ---------------- STAGE 2: Snowball Balloon Pop ---------------- */
+      function stopBalloonAnimation() {
+        if (balloonAnimId) {
+          cancelAnimationFrame(balloonAnimId);
+          balloonAnimId = null;
+        }
+        balloonObjects = [];
+      }
+
+      function setupStage2Balloons(q) {
+        const field = document.getElementById('balloon-field');
+        field.innerHTML = '';
+        const palette = [
+          'linear-gradient(135deg, #EF5350, #B71C1C)',
+          'linear-gradient(135deg, #29B6F6, #01579B)',
+          'linear-gradient(135deg, #66BB6A, #1B5E20)',
+          'linear-gradient(135deg, #FFA726, #E65100)'
+        ];
+
+        const shuffled = [...q.options].sort(() => Math.random() - 0.5);
+        const fieldRect = field.getBoundingClientRect();
+        const fw = Math.max(300, fieldRect.width || window.innerWidth * 0.8);
+        const fh = Math.max(260, fieldRect.height || 320);
+
+        shuffled.forEach((optText, i) => {
+          const el = document.createElement('button');
+          el.type = 'button';
+          el.className = 'ar-balloon interactive-el';
+          el.style.background = palette[i % palette.length];
+          el.innerHTML = `
+            <span class="text-lg md:text-xl font-extrabold drop-shadow leading-tight">${optText}</span>
+            <div class="balloon-string"></div>
+          `;
+
+          const startX = ((i + 0.5) / shuffled.length) * (fw - 160) + 10;
+          const startY = 30 + (i % 2) * 55;
+
+          const bObj = {
+            el,
+            x: Math.max(8, Math.min(fw - 165, startX)),
+            y: startY,
+            vx: (Math.random() > 0.5 ? 1 : -1) * (0.55 + Math.random() * 0.45),
+            vy: (Math.random() > 0.5 ? 1 : -1) * (0.45 + Math.random() * 0.4),
+            popped: false
+          };
+
+          el.style.left = `${bObj.x}px`;
+          el.style.top = `${bObj.y}px`;
+
+          el.onclick = () => {
+            if (bObj.popped) return;
+            bObj.popped = true;
+            try { AudioEngine.playBalloonPop(); } catch (e) {}
+            const r = el.getBoundingClientRect();
+            const cx = r.left + r.width / 2;
+            const cy = r.top + r.height / 2;
+            el.style.transform = 'scale(1.35)';
+            el.style.opacity = '0';
+            stopBalloonAnimation();
+            setTimeout(() => {
+              evaluateAnswer(optText === q.answer, optText, cx, cy);
+            }, 120);
+          };
+
+          field.appendChild(el);
+          balloonObjects.push(bObj);
+        });
+
+        const animateBalloons = () => {
+          const curRect = field.getBoundingClientRect();
+          const maxW = Math.max(300, curRect.width || fw) - 162;
+          const maxH = Math.max(240, curRect.height || fh) - 180;
+
+          for (const b of balloonObjects) {
+            if (b.popped) continue;
+            b.x += b.vx;
+            b.y += b.vy;
+            if (b.x <= 6 || b.x >= maxW) b.vx *= -1;
+            if (b.y <= 6 || b.y >= maxH) b.vy *= -1;
+            b.x = Math.max(6, Math.min(maxW, b.x));
+            b.y = Math.max(6, Math.min(maxH, b.y));
+            b.el.style.left = `${b.x}px`;
+            b.el.style.top = `${b.y}px`;
+          }
+          balloonAnimId = requestAnimationFrame(animateBalloons);
+        };
+        balloonAnimId = requestAnimationFrame(animateBalloons);
+      }
+
+      /* ---------------- STAGE 3: Sentence Challenge ---------------- */
+      function setupStage3Words(q) {
+        selectedWordsStage3 = [];
+        renderStage3Slots();
+
+        const bankEl = document.getElementById('word-bank');
+        bankEl.innerHTML = '';
+        const shuffledWords = [...q.words].sort(() => Math.random() - 0.5);
+
+        shuffledWords.forEach((word, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.handTarget = 'true';
+          btn.dataset.wordIdx = idx;
+          btn.className = 'interactive-el hand-target btn-xmas btn-ice px-5 py-3 rounded-2xl text-lg md:text-2xl font-extrabold';
+          btn.textContent = word;
+
+          btn.onclick = () => {
+            if (btn.disabled) return;
+            try { AudioEngine.playSelectBell(); } catch (e) {}
+            btn.disabled = true;
+            btn.classList.add('opacity-40', 'scale-95');
+            selectedWordsStage3.push({ word, btn });
+            renderStage3Slots();
+          };
+
+          bankEl.appendChild(btn);
+        });
+      }
+
+      function renderStage3Slots() {
+        const slotsEl = document.getElementById('sentence-slots');
+        if (selectedWordsStage3.length === 0) {
+          slotsEl.innerHTML = '<span class="text-slate-400 text-sm thai-text">เลือกคำศัพท์ด้านล่างตามลำดับ...</span>';
+          return;
+        }
+        slotsEl.innerHTML = '';
+        selectedWordsStage3.forEach((item) => {
+          const chip = document.createElement('span');
+          chip.className = 'px-4 py-2 rounded-xl bg-red-600 text-white font-extrabold text-lg md:text-xl shadow';
+          chip.textContent = item.word;
+          slotsEl.appendChild(chip);
+        });
+      }
+
+      function undoStage3Word() {
+        if (selectedWordsStage3.length === 0) return;
+        try { AudioEngine.playSelectBell(); } catch (e) {}
+        const last = selectedWordsStage3.pop();
+        if (last && last.btn) {
+          last.btn.disabled = false;
+          last.btn.classList.remove('opacity-40', 'scale-95');
+        }
+        renderStage3Slots();
+      }
+
+      function checkStage3Sentence() {
+        const q = QUESTION_BANK[currentIndex];
+        const built = selectedWordsStage3.map(item => item.word).join(' ');
+        const btnEl = document.getElementById('btn-check-sentence');
+        const r = btnEl.getBoundingClientRect();
+        evaluateAnswer(built === q.answer, built || '(ยังไม่ได้เรียงคำ)', r.left + r.width / 2, r.top + r.height / 2);
+      }
+
+      /* ---------------- ANSWER EVALUATION & FEEDBACK ---------------- */
+      function evaluateAnswer(isCorrect, userResponse, fxX, fxY) {
+        const q = QUESTION_BANK[currentIndex];
+        mysteryGiftOpenedForCurrent = false;
+
+        const modal = document.getElementById('feedback-modal');
+        const icon = document.getElementById('fb-icon');
+        const title = document.getElementById('fb-title');
+        const ansBox = document.getElementById('fb-answer-highlight');
+        const enRule = document.getElementById('fb-en-rule');
+        const thRule = document.getElementById('fb-th-rule');
+        const actBtn = document.getElementById('fb-action-btn');
+
+        // Mystery Gift Box UI Elements
+        const giftContainer = document.getElementById('mystery-gift-container');
+        const giftPrompt = document.getElementById('gift-prompt-text');
+        const giftBtn = document.getElementById('btn-mystery-gift');
+        const giftResult = document.getElementById('gift-reward-result');
+
+        enRule.textContent = `Grammar Tip: ${q.enRule}`;
+        thRule.textContent = `คำอธิบาย: ${q.thRule}`;
+
+        if (isCorrect) {
+          AudioEngine.playCorrect();
+          VFXEngine.spawnStarBurst(fxX, fxY, 32);
+
+          if (!answeredCorrectlySet.has(currentIndex)) {
+            answeredCorrectlySet.add(currentIndex);
+            baseScore += 10;
+            stars += 1;
+            updateHUD();
+          }
+
+          icon.textContent = '🌟🎄🌟';
+          title.textContent = 'Awesome! ถูกต้อง (+10 คะแนน)';
+          title.className = 'text-2xl md:text-3xl font-extrabold text-emerald-700';
+          ansBox.textContent = `✅ ${q.fullSentence}`;
+          ansBox.className = 'mt-2 px-4 py-2 rounded-xl bg-emerald-100 border-2 border-emerald-400 text-lg md:text-xl font-bold text-emerald-950';
+
+          // Reset & Show Mystery Gift Box for bonus random points
+          giftContainer.classList.remove('hidden');
+          giftPrompt.classList.remove('hidden');
+          giftBtn.classList.remove('hidden');
+          giftResult.classList.add('hidden');
+
+          actBtn.textContent = 'ข้อต่อไป (Next) ➡️';
+          actBtn.className = 'hand-target btn-xmas btn-green mt-4 w-full py-3.5 rounded-2xl text-lg md:text-xl font-bold';
+        } else {
+          AudioEngine.playWrong();
+          giftContainer.classList.add('hidden');
+
+          icon.textContent = '💡⛄';
+          title.textContent = 'ไม่เป็นไรนะ! มาดูเฉลยกัน';
+          title.className = 'text-2xl md:text-3xl font-extrabold text-rose-600';
+          ansBox.innerHTML = `
+            <div class="text-sm text-rose-700 font-semibold thai-text">คำตอบของคุณ: "${userResponse}"</div>
+            <div class="text-lg md:text-xl text-emerald-800 font-extrabold mt-0.5">✅ เฉลยที่ถูกต้อง: ${q.fullSentence}</div>
+          `;
+          ansBox.className = 'mt-2 px-4 py-2 rounded-xl bg-amber-50 border-2 border-amber-300 text-slate-900';
+
+          actBtn.textContent = 'เข้าใจแล้ว • ไปข้อต่อไป ➡️';
+          actBtn.className = 'hand-target btn-xmas btn-gold mt-4 w-full py-3.5 rounded-2xl text-lg md:text-xl font-extrabold';
+        }
+
+        modal.classList.remove('hidden');
+      }
+
+      function openMysteryGift(btnEl) {
+        if (mysteryGiftOpenedForCurrent) return;
+        mysteryGiftOpenedForCurrent = true;
+
+        const possibleBonuses = [5, 10, 15, 20];
+        const randomBonus = possibleBonuses[Math.floor(Math.random() * possibleBonuses.length)];
+        bonusScore += randomBonus;
+        updateHUD();
+
+        AudioEngine.playStageFanfare();
+        const rect = btnEl.getBoundingClientRect();
+        VFXEngine.spawnStarBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, 36);
+
+        document.getElementById('gift-prompt-text').classList.add('hidden');
+        document.getElementById('btn-mystery-gift').classList.add('hidden');
+
+        const resultEl = document.getElementById('gift-reward-result');
+        resultEl.textContent = `🎊 ว้าว! เปิดได้โบนัสพิเศษ +${randomBonus} คะแนน! 🎊`;
+        resultEl.classList.remove('hidden');
+      }
+
+      function handleFeedbackNext() {
+        AudioEngine.playSelectBell();
+        document.getElementById('feedback-modal').classList.add('hidden');
+
+        // Advance directly to the next question regardless of right or wrong
+        const prevStage = QUESTION_BANK[currentIndex].stage;
+        currentIndex++;
+
+        if (currentIndex >= QUESTION_BANK.length) {
+          // Completed all stages!
+          AudioEngine.playStageFanfare();
+          VFXEngine.spawnGiftExplosion();
+          showSummary();
+          return;
+        }
+
+        const nextStage = QUESTION_BANK[currentIndex].stage;
+        if (nextStage !== prevStage) {
+          // Show Stage Clear Celebration Modal
+          AudioEngine.playStageFanfare();
+          VFXEngine.spawnGiftExplosion();
+          showStageClearModal(prevStage);
+        } else {
+          loadQuestion(currentIndex);
+        }
+      }
+
+      function showStageClearModal(clearedStage) {
+        const names = [
+          { title: 'Stage 1 Complete! 🏠', sub: 'ผ่านด่านหมู่บ้านซานตาคลอส (WH + Do/Does) แล้ว!' },
+          { title: 'Stage 2 Complete! 🏰', sub: 'ผ่านด่านปราสาทน้ำแข็ง (WH + Noun) แล้ว!' }
+        ];
+        const info = names[clearedStage] || { title: 'Stage Clear!', sub: 'ยอดเยี่ยมมาก!' };
+        document.getElementById('sc-title').textContent = info.title;
+        document.getElementById('sc-subtitle').textContent = info.sub;
+        document.getElementById('sc-stars').textContent = '⭐'.repeat(4);
+        document.getElementById('stage-clear-modal').classList.remove('hidden');
+      }
+
+      function proceedNextStage() {
+        AudioEngine.playSelectBell();
+        document.getElementById('stage-clear-modal').classList.add('hidden');
+        loadQuestion(currentIndex);
+      }
+
+      function showSummary() {
+        document.getElementById('hud-progress-bar').style.width = '100%';
+        const total = getTotalScore();
+        document.getElementById('summary-total-score').textContent = `${total} คะแนน`;
+        document.getElementById('summary-score-breakdown').textContent =
+          `(คะแนนตอบถูก ${baseScore} + โบนัสกล่องของขวัญ ${bonusScore} คะแนน)`;
+        document.getElementById('summary-total-stars').textContent = `⭐ ${stars} / ${QUESTION_BANK.length}`;
+
+        const rankEl = document.getElementById('summary-rank-text');
+        if (stars === QUESTION_BANK.length) {
+          rankEl.textContent = '👑 ระดับ: Santa’s Grand Master (ตอบถูกครบทุกข้อ สุดยอด!)';
+        } else if (stars >= 8) {
+          rankEl.textContent = '🎄 ระดับ: Snow Explorer (เก่งมาก ผจญภัยสำเร็จ!)';
+        } else {
+          rankEl.textContent = '⛄ ระดับ: Wonderland Cadet (ทบทวนบทเรียนแล้วมาลองใหม่นะ!)';
+        }
+
+        const reviewList = document.getElementById('summary-review-list');
+        reviewList.innerHTML = '';
+
+        QUESTION_BANK.forEach((q, i) => {
+          const gotRight = answeredCorrectlySet.has(i);
+          const item = document.createElement('div');
+          item.className = `border rounded-2xl p-3 text-left ${gotRight ? 'bg-emerald-50/70 border-emerald-200' : 'bg-rose-50/70 border-rose-200'}`;
+          item.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-red-600">${q.stageName}</span>
+              <span class="text-xs font-bold ${gotRight ? 'text-emerald-700' : 'text-rose-600'}">
+                ${gotRight ? '⭐ ข้อที่ ' + (i + 1) + ' (ตอบถูก +10)' : '📖 ข้อที่ ' + (i + 1) + ' (ทบทวนเฉลย)'}
+              </span>
+            </div>
+            <div class="font-extrabold text-slate-900 text-base md:text-lg mt-0.5">${q.fullSentence}</div>
+            <div class="text-xs md:text-sm text-slate-600 thai-text mt-0.5">${q.thRule}</div>
+          `;
+          reviewList.appendChild(item);
+        });
+
+        showScreen('summary');
+      }
+
+      return {
+        openLesson,
+        startWithAR,
+        startFallbackMode,
+        jumpToStage,
+        restartGame,
+        goHome,
+        toggleCamera,
+        submitStage1,
+        undoStage3Word,
+        checkStage3Sentence,
+        openMysteryGift,
+        handleFeedbackNext,
+        proceedNextStage
+      };
+    })();
+  </script>
+</body>
+</html>
